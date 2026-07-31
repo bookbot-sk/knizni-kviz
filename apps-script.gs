@@ -122,7 +122,7 @@ function handleRegister(p) {
       isTeam ? members : '',            // Počet členov
       p.name || '',                     // Meno/prezývka
       p.email || '',                    // E-mail
-      'áno',                            // Súhlas
+      (String(p.consent) === 'ano') ? 'áno' : 'nie',  // Súhlas (dobrovoľný)
       members                           // Počet osôb (pre súčet kapacity)
     ]);
     return { result: 'ok' };

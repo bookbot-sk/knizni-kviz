@@ -229,6 +229,15 @@
     .consent input:focus-visible ~ .box { box-shadow: 0 0 0 3px rgba(38,77,57,0.25); }
     .consent .txt { font-size: 12.5px; color: var(--body-2); line-height: 1.5; }
     .consent .txt a { color: var(--green); font-weight: 600; }
+    .consent-text { display: block; overflow: hidden; max-height: 3em; transition: max-height 0.32s ease; }
+    .consent-text.open { max-height: 46em; }
+    .consent-toggle {
+      display: inline-block; margin-top: 6px; padding: 0;
+      background: none; border: none; cursor: pointer;
+      font-family: var(--sans); font-size: 12.5px; font-weight: 700;
+      color: var(--green); text-decoration: underline;
+    }
+    .consent-toggle:hover { color: var(--green-text); }
 
     .field-error { color: var(--coral); font-size: 14px; margin-top: 8px; display: none; font-weight: 600; }
     .field-error.show { display: block; }
@@ -397,9 +406,8 @@
             <label class="consent">
               <input type="checkbox" id="team-consent" />
               <span class="box"><svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-              <span class="txt consent-text"></span>
+              <span class="txt"><span class="consent-text"></span><button type="button" class="consent-toggle" aria-expanded="false">Zobraziť viac</button></span>
             </label>
-            <p class="field-error" id="err-team-consent">Bez súhlasu ťa, žiaľ, nemôžeme prihlásiť.</p>
             <div class="step-nav">
               <button type="button" class="btn-ghost" data-back="teamsize">← Späť</button>
               <button type="submit" class="btn" id="team-submit">Prihlásiť tím</button>
@@ -426,9 +434,8 @@
             <label class="consent">
               <input type="checkbox" id="indiv-consent" />
               <span class="box"><svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-              <span class="txt consent-text"></span>
+              <span class="txt"><span class="consent-text"></span><button type="button" class="consent-toggle" aria-expanded="false">Zobraziť viac</button></span>
             </label>
-            <p class="field-error" id="err-indiv-consent">Bez súhlasu ťa, žiaľ, nemôžeme prihlásiť.</p>
             <div class="step-nav">
               <button type="button" class="btn-ghost" data-back="type">← Späť</button>
               <button type="submit" class="btn" id="indiv-submit">Prihlásiť sa</button>
@@ -517,9 +524,9 @@
     const MAX_PEOPLE = 20;
     const DEMO = !ENDPOINT_URL;            // bez endpointu beží demo režim (nezapisuje, len loguje)
 
-    // Text súhlasu (jeden povinný – organizácia kvízu + marketing, podľa SK práva)
+    // Text súhlasu (dobrovoľný – organizácia kvízu + marketing, podľa SK práva)
     const CONSENT_HTML =
-      'Odoslaním prihlášky súhlasím so spracúvaním mojich osobných údajov (meno a e-mailová adresa) ' +
+      'Zaškrtnutím tohto poľa súhlasím so spracúvaním mojich osobných údajov (meno a e-mailová adresa) ' +
       'prevádzkovateľom <strong>Bookbot s.r.o.</strong>, so sídlom Dukelských hrdinů 359/21, 170 00 Praha 7 – Holešovice, ' +
       'IČO: 05400651, na účely organizácie knižného kvízu, zasielania informácií o tomto podujatí a na marketingové účely ' +
       '(informácie o ďalších podujatiach a novinkách Bookbotu). Súhlas je dobrovoľný a môžem ho kedykoľvek odvolať e-mailom. ' +
@@ -627,8 +634,16 @@
     ['team-name','team-leader','team-email','indiv-name','indiv-email'].forEach(id => {
       const el = document.getElementById(id); if (el) el.addEventListener('input', () => hide('err-' + id));
     });
-    document.getElementById('team-consent').addEventListener('change', () => hide('err-team-consent'));
-    document.getElementById('indiv-consent').addEventListener('change', () => hide('err-indiv-consent'));
+    // Rozbaľovací text súhlasu ("Zobraziť viac" / "Zobraziť menej")
+    document.querySelectorAll('.consent-toggle').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();  // neprepínaj checkbox
+        const txt = btn.parentElement.querySelector('.consent-text');
+        const open = txt.classList.toggle('open');
+        btn.textContent = open ? 'Zobraziť menej' : 'Zobraziť viac';
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    });
 
     // ===================== Odoslanie: TÍM =====================
     const teamForm = document.getElementById('team-form');
@@ -645,12 +660,11 @@
       if (!name) { show('err-team-name'); ok = false; }
       if (!leader) { show('err-team-leader'); ok = false; }
       if (!validEmail(email)) { show('err-team-email'); ok = false; }
-      if (!consent) { show('err-team-consent'); ok = false; }
       if (!members) { showScreen('teamsize'); show('err-members'); return; }
       if (!ok) return;
 
       teamSubmit.disabled = true; teamSubmit.textContent = 'Prihlasujem…';
-      const res = await register({ type: 'tim', teamName: name, members: members, name: leader, email: email });
+      const res = await register({ type: 'tim', teamName: name, members: members, name: leader, email: email, consent: consent ? 'ano' : 'nie' });
       teamSubmit.disabled = false; teamSubmit.textContent = 'Prihlásiť tím';
 
       if (res && res.result === 'ok') { showScreen('thanks'); }
@@ -672,11 +686,10 @@
       let ok = true;
       if (!name) { show('err-indiv-name'); ok = false; }
       if (!validEmail(email)) { show('err-indiv-email'); ok = false; }
-      if (!consent) { show('err-indiv-consent'); ok = false; }
       if (!ok) return;
 
       indivSubmit.disabled = true; indivSubmit.textContent = 'Prihlasujem…';
-      const res = await register({ type: 'jednotlivec', teamName: '', members: 1, name: name, email: email });
+      const res = await register({ type: 'jednotlivec', teamName: '', members: 1, name: name, email: email, consent: consent ? 'ano' : 'nie' });
       indivSubmit.disabled = false; indivSubmit.textContent = 'Prihlásiť sa';
 
       if (res && res.result === 'ok') { showScreen('thanks'); }
